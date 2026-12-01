@@ -1,0 +1,174 @@
+﻿Use cWebView.pkg
+Use cWebPanel.pkg
+Use cWebLabel.pkg
+Use cWebList.pkg
+Use cWebColumn.pkg
+Use cWebButton.pkg
+
+Use cLigaDataDictionary.dd
+Use cEquipoDataDictionary.dd
+Use cJugadorDataDictionary.dd
+Use cPosicionDataDictionary.dd
+Use cJugadorPosicionDataDictionary.dd
+
+// Posiciones de un jugador (tabla N:M jugadorposicion).
+// Se abre desde ZoomJugador: Jugador es padre de JugadorPosicion, así que la
+// navegación es nfFromParent y el DD principal (JugadorPosicion) queda
+// restringido al jugador que venimos viendo.
+Object oSelectJugadorPosicion is a cWebView
+    Set psCaption to "Posiciones del jugador"
+    Set pbShowCaption to False
+    Set peViewType to vtSelect
+    Set piMaxWidth to 1024
+    Set piColumnCount to 12
+    Set psStateViewName to "PosicionesJugador"
+
+    // La estructura de DDOs tiene que estar completa hacia arriba: Jugador tiene
+    // como padre a Equipo (y éste a Liga); si faltan, DataFlex no deja guardar
+    // ni borrar en JugadorPosicion ("File Equipo required").
+    Object oLiga_DD is a cLigaDataDictionary
+    End_Object
+
+    Object oEquipo_DD is a cEquipoDataDictionary
+        Set DDO_Server to oLiga_DD
+    End_Object
+
+    Object oJugador_DD is a cJugadorDataDictionary
+        Set DDO_Server to oEquipo_DD
+    End_Object
+
+    Object oPosicion_DD is a cPosicionDataDictionary
+    End_Object
+
+    Object oJugadorPosicion_DD is a cJugadorPosicionDataDictionary
+        Set DDO_Server to oJugador_DD
+        Set DDO_Server to oPosicion_DD
+        Set Constrain_File to Jugador.File_Number
+    End_Object
+
+    // DDO aparte, sin relación con los demás, para la lista con todas las
+    // posiciones: así moverse por ella no cambia las posiciones del jugador.
+    Object oTodas_DD is a cPosicionDataDictionary
+    End_Object
+
+    Set Main_DD to oJugadorPosicion_DD
+    Set Server  to oJugadorPosicion_DD
+
+    Object oHeader is a cWebLabel
+        Set piColumnSpan to 0
+        Set psCSSClass to "LabelDetail"
+    End_Object
+
+    // ---- Izquierda: todas las posiciones ----
+    Object oTodasLabel is a cWebLabel
+        Set piColumnSpan to 6
+        Set psCaption to "Todas las posiciones"
+    End_Object
+
+    // ---- Derecha: las del jugador ----
+    Object oDelJugadorLabel is a cWebLabel
+        Set piColumnSpan to 6
+        Set piColumnIndex to 6
+        Set psCaption to "Posiciones del jugador"
+    End_Object
+
+    Object oTodasList is a cWebList
+        Set piColumnSpan to 6
+        Set Server to oTodas_DD
+        Set psCSSClass to "MobileList"
+        Set pbShowHeader to False
+        Set peDbGridType to gtAllData
+        Set piHeight to 320
+
+        Object oTodasNombre is a cWebColumn
+            Entry_Item Posicion.Nombre
+            Set psCaption to "Posición"
+        End_Object
+    End_Object
+
+    Object oDelJugadorList is a cWebList
+        Set piColumnSpan to 6
+        Set piColumnIndex to 6
+        Set Server to oJugadorPosicion_DD
+        Set psCSSClass to "MobileList"
+        Set pbShowHeader to False
+        Set peDbGridType to gtAllData
+        Set piHeight to 320
+        Set psPlaceHolder to "Todavía no tiene posiciones"
+
+        Object oPosicionNombre is a cWebColumn
+            Entry_Item Posicion.Nombre
+            Set psCaption to "Posición"
+        End_Object
+    End_Object
+
+    Object oAnadirBtn is a cWebButton
+        Set piColumnSpan to 6
+        Set psCaption to "Añadir al jugador →"
+
+        Procedure OnClick
+            Send AnadirPosicion
+        End_Procedure
+    End_Object
+
+    Object oQuitarBtn is a cWebButton
+        Set piColumnSpan to 6
+        Set piColumnIndex to 6
+        Set psCaption to "Quitar posición"
+
+        Procedure OnClick
+            Send QuitarPosicion
+        End_Procedure
+    End_Object
+
+    // Añade la posición elegida en la lista de la izquierda al jugador
+    Procedure AnadirPosicion
+        RowID riJugador riPosicion
+        Integer iJugador iPosicion
+
+        If (not(HasRecord(oTodas_DD))) Begin
+            Send UserError "Elige una posición de la lista de la izquierda" ""
+            Procedure_Return
+        End
+
+        Get CurrentRowId of oJugador_DD to riJugador
+        Get CurrentRowId of oTodas_DD to riPosicion
+        // oPosicion_DD y oTodas_DD comparten el buffer de Posicion: el ID se pide
+        // a cada DDO en vez de leer Posicion.ID directamente
+        Get Field_Current_Value of oJugador_DD Field Jugador.ID to iJugador
+        Get Field_Current_Value of oTodas_DD Field Posicion.ID to iPosicion
+
+        // ¿ya la tiene? (índice único JugadorID + PosicionID)
+        Clear JugadorPosicion
+        Move iJugador to JugadorPosicion.JugadorID
+        Move iPosicion to JugadorPosicion.PosicionID
+        Find Eq JugadorPosicion by Index.2
+        If (Found) Begin
+            Send UserError "El jugador ya tiene esa posición" ""
+            Send Clear of oJugadorPosicion_DD
+            Send FindByRowId of oJugadorPosicion_DD Jugador.File_Number riJugador
+            Procedure_Return
+        End
+
+        // Registro nuevo con sus dos padres: el jugador y la posición elegida
+        Send Clear of oJugadorPosicion_DD
+        Send FindByRowId of oJugadorPosicion_DD Jugador.File_Number riJugador
+        Send FindByRowId of oJugadorPosicion_DD Posicion.File_Number riPosicion
+        Send Request_Save of oJugadorPosicion_DD
+    End_Procedure
+
+    // Quita la posición seleccionada en la lista de la derecha
+    Procedure QuitarPosicion
+        If (not(HasRecord(oJugadorPosicion_DD))) Begin
+            Send UserError "Elige una posición de la lista de la derecha" ""
+            Procedure_Return
+        End
+        Send Request_Delete of oJugadorPosicion_DD
+    End_Procedure
+
+    Procedure OnNavigateForward tWebNavigateData NavigateData Handle hoInvokingView Handle hoInvokingObject
+        WebSet psCaption of oHeader to ("Posiciones de " + Trim(Jugador.Nombre) * Trim(Jugador.Apellido))
+        Send SetBreadcrumbCaption ("Posiciones de " + Trim(Jugador.Apellido))
+    End_Procedure
+
+End_Object
