@@ -10,6 +10,7 @@ Documentación por sprint:
   (paleta verde, login propio, menú con las vistas y Dashboard con recuentos).
 - Sprint 4: [SPRINT4.md](SPRINT4.md) — claves protegidas, nombres no modificables (DD_COMMIT), requeridos,
   botón Despedir (NULL) y nacionalidades en CodeMast/CodeType.
+- Sprint 5: [SPRINT5.md](SPRINT5.md) — posiciones de cada jugador (tabla N:M JugadorPosicion).
 
 ## Qué incluye
 

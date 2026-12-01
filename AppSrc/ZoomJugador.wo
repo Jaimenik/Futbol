@@ -5,14 +5,20 @@ Use cWebCombo.pkg
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebButton.pkg
+Use cWebLabel.pkg
+Use cWebList.pkg
+Use cWebColumn.pkg
 
 Use cLigaDataDictionary.dd
 Use cEquipoDataDictionary.dd
 Use cJugadorDataDictionary.dd
+Use cPosicionDataDictionary.dd
+Use cJugadorPosicionDataDictionary.dd
 
 Register_Object oSelectEquipo
 Register_Object oSelectJugador
 Register_Object oSelectPosicion
+Register_Object oSelectJugadorPosicion
 
 Object oZoomJugador is a cWebView
     Set psCaption to "Jugador"
@@ -31,6 +37,17 @@ Object oZoomJugador is a cWebView
 
     Object oJugador_DD is a cJugadorDataDictionary
         Set DDO_Server to oEquipo_DD
+    End_Object
+
+    // Posiciones del jugador: DD hijo (JugadorPosicion) restringido al jugador,
+    // con Posicion como segundo padre para poder enseñar su nombre
+    Object oPosicion_DD is a cPosicionDataDictionary
+    End_Object
+
+    Object oJugadorPosicion_DD is a cJugadorPosicionDataDictionary
+        Set DDO_Server to oJugador_DD
+        Set DDO_Server to oPosicion_DD
+        Set Constrain_File to Jugador.File_Number
     End_Object
 
     Set Main_DD to oJugador_DD
@@ -110,6 +127,46 @@ Object oZoomJugador is a cWebView
             End_Procedure
         End_Object
 
+        // Sprint 5: gestionar las posiciones del jugador (tabla N:M)
+        Object oEditarPosicionesBtn is a cWebButton
+            Set piColumnSpan to 4
+            Set piColumnIndex to 4
+            Set psCaption to "Editar posiciones"
+
+            WebRegisterPath ntNavigateForward oSelectJugadorPosicion
+
+            Procedure OnClick
+                Send NavigatePath
+            End_Procedure
+
+            // al volver, la lista puede haber cambiado
+            Procedure OnNavigateBack Handle hoCallback tWebNavigateData NavigateData
+                Forward Send OnNavigateBack hoCallback NavigateData
+                Send GridRefresh of oPosicionesList
+            End_Procedure
+        End_Object
+
+        Object oPosicionesLabel is a cWebLabel
+            Set piColumnSpan to 0
+            Set psCaption to "Posiciones"
+            Set psCSSClass to "LabelDetail"
+        End_Object
+
+        Object oPosicionesList is a cWebList
+            Set piColumnSpan to 0
+            Set Server to oJugadorPosicion_DD
+            Set psCSSClass to "MobileList SubList"
+            Set pbShowHeader to False
+            Set pbScroll to False
+            Set peDbGridType to gtAllData
+            Set psPlaceHolder to "Sin posiciones asignadas"
+
+            Object oPosicionNombre is a cWebColumn
+                Entry_Item Posicion.Nombre
+                Set psCaption to "Posición"
+            End_Object
+        End_Object
+
     End_Object
 
     Procedure SetActionButtons
@@ -121,6 +178,10 @@ Object oZoomJugador is a cWebView
         WebSet pbRender of oEditBtn to NavigateData.bReadOnly
         WebSet pbRender of oSaveBtn to (not(NavigateData.bReadOnly))
         WebSet pbRender of oDeleteBtn to bHasRecord
+        // un jugador nuevo todavía no se puede relacionar con posiciones
+        WebSet pbRender of oEditarPosicionesBtn to bHasRecord
+        WebSet pbRender of oPosicionesLabel to bHasRecord
+        WebSet pbRender of oPosicionesList to bHasRecord
     End_Procedure
 
     Object oActionGroup is a cWebMenuGroup
